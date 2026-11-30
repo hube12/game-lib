@@ -185,10 +185,7 @@ dmypy.json
 
 # End of https://www.toptal.com/developers/gitignore/api/rust,python,linux
 
-# Generated: the shared web components are copied next to the page by the Tauri build script.
-games/res-arcana-gui/web/gamelib-gui/
-games/res-arcana-gui/src-tauri/gen/
-games/res-arcana-gui/src-tauri/target/
+# Generated: tauri-gui/build.rs assembles the frontend (tauri-gui/.gitignore covers dist/ and gen/).
 target-*/
 games/res-arcana-gui/web/cards/
 

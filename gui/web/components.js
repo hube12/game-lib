@@ -524,9 +524,25 @@ export function decisionDialog(model, actions, onAct, { title = 'Your decision' 
   if (actions.length > 1 && actions.every((a) => a.mix && a.mix.direction === actions[0].mix.direction)) {
     return mixDialog(model, actions, onAct, { title: actions[0].mix.direction === 'gain' ? 'Choose what you obtain' : 'Choose what you give' });
   }
+  // The same card offered several times (once per way to pay for it) is shown once, with a button for each way.
+  const groups = [];
+  const byCard = new Map();
+  for (const a of actions) {
+    const id = a.cards?.length === 1 ? a.cards[0].id : null;
+    if (id == null) {
+      groups.push({ actions: [a] });
+    } else if (byCard.has(id)) {
+      byCard.get(id).actions.push(a);
+    } else {
+      const group = { card: a.cards[0], actions: [a] };
+      byCard.set(id, group);
+      groups.push(group);
+    }
+  }
+  const grouped = groups.some((g) => g.actions.length > 1);
   // Three or more options that are all cards (a magic item to pick, a card to straighten) sit on a shelf: compact
   // tiles in up to 4 columns, the words only in the tooltip. One or two options keep their larger cards and text.
-  const shelf = actions.length >= 3 && actions.every((a) => a.cards?.length);
+  const shelf = !grouped && actions.length >= 3 && actions.every((a) => a.cards?.length);
   const option = (a) =>
     h(
       'button',
@@ -539,6 +555,20 @@ export function decisionDialog(model, actions, onAct, { title = 'Your decision' 
       a.cards?.length ? h('span', { class: 'option-cards' }, a.cards.map((c) => cardView(model, c, { compact: shelf, zoom: 'button' }))) : null,
       shelf ? null : h('span', { class: 'option-label' }, richText(model, a.markup)),
     );
+  const group = (g) =>
+    g.actions.length === 1
+      ? option(g.actions[0])
+      : h(
+          'div',
+          { class: 'option-group' },
+          h('span', { class: 'option-cards' }, cardView(model, g.card, { zoom: 'button' })),
+          h('span', { class: 'option-label' }, `${g.actions.length} ways to pay:`),
+          h(
+            'div',
+            { class: 'pay-choices' },
+            g.actions.map((a) => h('button', { class: 'option pay-choice', 'data-option': a.index, 'aria-label': a.label, onclick: () => onAct(a) }, richText(model, a.markup))),
+          ),
+        );
   return h(
     'div',
     { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
@@ -546,7 +576,7 @@ export function decisionDialog(model, actions, onAct, { title = 'Your decision' 
       'div',
       { class: `modal-box${shelf ? ' wide' : ''}` },
       h('h2', null, title),
-      h('div', { class: `options${shelf ? ' shelf' : ''}`, style: shelf ? { '--cols': Math.min(4, actions.length) } : null }, actions.map(option)),
+      h('div', { class: `options${shelf ? ' shelf' : ''}`, style: shelf ? { '--cols': Math.min(4, actions.length) } : null }, groups.map(group)),
     ),
   );
 }
@@ -697,4 +727,146 @@ export async function playOpening(opening, names) {
   } finally {
     overlay.remove();
   }
+}
+
+// ---- A player's whole collection (the deck) ------------------------------------------------------------------
+
+/** A copy of `items` in random order (Fisher-Yates), so a pile never shows the order it will be drawn in. */
+export function shuffled(items) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/**
+ * Shows every card of a collection (`[{def, zone}]`, from the snapshot) in random order. `places` maps a zone to
+ * `{label, glyph, cls}`: when given, each card carries a badge for where it is now (in play, discarded, ...), with a
+ * legend counting them. Resolves when the dialog is closed. `blocking` dims and blocks the page (the deck check
+ * before a game); otherwise the page below stays usable.
+ */
+export function openCollection(model, cards, { title = 'Your deck', note = '', places = null, confirm = 'Close', blocking = false } = {}) {
+  if (document.getElementById('collection')) return Promise.resolve();
+  return new Promise((resolve) => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') close();
+    };
+    const close = () => {
+      overlay.remove();
+      document.removeEventListener('keydown', onKey);
+      resolve();
+    };
+    const counts = new Map();
+    for (const c of cards) counts.set(c.zone, (counts.get(c.zone) ?? 0) + 1);
+    const legend = places
+      ? h(
+          'div',
+          { class: 'deck-legend' },
+          Object.entries(places)
+            .filter(([zone]) => counts.has(Number(zone)))
+            .map(([zone, p]) => h('span', { class: `badge ${p.cls}` }, h('span', { 'aria-hidden': 'true' }, p.glyph), ` ${p.label} `, h('b', null, counts.get(Number(zone))))),
+        )
+      : null;
+    const grid = h(
+      'div',
+      { class: 'deck-grid' },
+      shuffled(cards).map((c, i) => {
+        const where = places?.[c.zone];
+        // The display id is made up: it must not say anything about the real order.
+        const card = cardView(model, { id: -1 - i, def: c.def, face_up: true, exhausted: false, pool: [] }, { zoom: 'card' });
+        return h('div', { class: `deck-item${where ? ` is-${where.cls}` : ''}` }, card, where ? h('span', { class: `badge ${where.cls}`, title: where.label }, h('span', { 'aria-hidden': 'true' }, where.glyph), ` ${where.label}`) : null);
+      }),
+    );
+    const done = h('button', { class: 'primary', id: 'collection-close', onclick: close }, confirm);
+    const overlay = h(
+      'div',
+      { class: `modal deck-modal${blocking ? ' blocking' : ''}`, id: 'collection', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+      h('div', { class: 'modal-box deck-box' }, h('h2', null, `${title} (${cards.length})`), note ? h('p', { class: 'deck-note' }, note) : null, legend, grid, h('div', { class: 'setup-actions' }, done)),
+    );
+    document.addEventListener('keydown', onKey);
+    document.body.append(overlay);
+    done.focus();
+  });
+}
+
+// ---- Movable dialogs ------------------------------------------------------------------------------------------
+// Every dialog (decisions, resource pickers, the zoomed card, the dice, a game's own) can be dragged by its grip, its
+// title or any empty part of it, so it can be moved aside to read what is under it. The dimmed backdrop lets pointer
+// events through (the page below still scrolls and answers), and a dialog redrawn in place keeps where it was put.
+
+const DIALOG_BOX = '.modal-box, .zoom-box';
+/** What starts a drag besides the grip: the box itself and its headings, never a control or a card. */
+const DRAG_FROM = 'h2, .zoom-head, .grip';
+const NOT_DRAG = 'button, input, select, textarea, a, .card, .option, .term, img';
+
+/** Where the dialogs of one kind were put, so a redraw keeps it. Forgotten once no dialog is open. */
+const placed = new Map();
+let forget = null;
+
+/** Makes a dialog box draggable (once). */
+export function makeMovable(box) {
+  if (box.querySelector(':scope > .grip')) return;
+  const grip = h('div', { class: 'grip', title: 'Drag to move this window', 'aria-hidden': 'true' }, '⋮⋮⋮');
+  box.prepend(grip);
+  const kind = box.className.replace(/\s*(dragging)\b/, '');
+  let [ox, oy] = placed.get(kind) ?? [0, 0];
+  const place = (x, y) => {
+    // Keep a part of the box on screen, so it can always be grabbed again.
+    const r = box.getBoundingClientRect();
+    const left = r.left - ox;
+    const top = r.top - oy;
+    ox = Math.min(Math.max(x, 48 - r.width - left), window.innerWidth - 48 - left);
+    oy = Math.min(Math.max(y, -top), window.innerHeight - 32 - top);
+    box.style.translate = `${ox}px ${oy}px`;
+    placed.set(kind, [ox, oy]);
+  };
+  if (ox || oy) place(ox, oy);
+  box.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const target = e.target;
+    const fromBox = target === box || target.closest(DRAG_FROM);
+    if (!fromBox || (target !== box && target.closest(NOT_DRAG))) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const [sx, sy, bx, by] = [e.clientX, e.clientY, ox, oy];
+    box.setPointerCapture(e.pointerId);
+    box.classList.add('dragging');
+    const move = (m) => place(bx + m.clientX - sx, by + m.clientY - sy);
+    const up = () => {
+      box.classList.remove('dragging');
+      box.removeEventListener('pointermove', move);
+      box.removeEventListener('pointerup', up);
+      box.removeEventListener('pointercancel', up);
+    };
+    box.addEventListener('pointermove', move);
+    box.addEventListener('pointerup', up);
+    box.addEventListener('pointercancel', up);
+  });
+  // The click that ends a drag must not close a zoomed card or press anything.
+  box.addEventListener('click', (e) => {
+    if (e.target === box || e.target.closest(DRAG_FROM)) e.stopPropagation();
+  });
+}
+
+if (typeof document !== 'undefined') {
+  const attach = (node) => {
+    if (node.nodeType !== 1) return;
+    if (node.matches(DIALOG_BOX)) makeMovable(node);
+    for (const box of node.querySelectorAll(DIALOG_BOX)) makeMovable(box);
+  };
+  const removed = (node) => node.nodeType === 1 && (node.matches(DIALOG_BOX) || node.querySelector(DIALOG_BOX));
+  new MutationObserver((records) => {
+    for (const r of records) {
+      r.addedNodes.forEach(attach);
+      if (r.removedNodes.length && [...r.removedNodes].some(removed)) {
+        // Redrawn dialogs come back within the same task; only a dialog that stays closed is forgotten.
+        clearTimeout(forget);
+        forget = setTimeout(() => {
+          if (!document.querySelector(DIALOG_BOX)) placed.clear();
+        }, 300);
+      }
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
 }

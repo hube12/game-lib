@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Res Arcana
+Comment=Res Arcana against bots
+Exec=tauri-gui
+Icon=res-arcana
+Categories=Game;CardGame;
+Terminal=false
+StartupWMClass=tauri-gui

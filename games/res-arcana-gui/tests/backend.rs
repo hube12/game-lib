@@ -612,3 +612,47 @@ fn the_difficulty_option_is_accepted_and_the_bots_still_play() {
         assert!(s.revision > 0, "{option}: the game moved on");
     }
 }
+
+#[test]
+fn the_collection_lists_the_viewers_whole_deck_without_giving_away_the_order() {
+    use gamelib_res_arcana::compile::{DECK, DISCARD, TABLEAU};
+
+    let (mut b, s) = start(2, 7);
+    // At the start: the eight artifacts, in the draw pile (5) and the hand (3).
+    assert_eq!(s.collection.len(), gamelib_res_arcana::rules::DECK_SIZE);
+    let in_zone = |s: &Snapshot, kind: u16| s.collection.iter().filter(|c| c.zone == kind).count();
+    assert_eq!(in_zone(&s, DECK.0), 5);
+    assert_eq!(in_zone(&s, HAND.0), 3);
+    // Only artifacts, and sorted, so the list says nothing about the order of the pile.
+    let description = backend().description().clone();
+    assert!(s.collection.iter().all(|c| description.cards.iter().any(|i| i.id == c.def)));
+    assert!(s.collection.windows(2).all(|w| (w[0].def, w[0].zone) <= (w[1].def, w[1].zone)));
+
+    // A seat nobody plays gets nothing, and looking at it shows nothing about the bot.
+    let bot_view = snapshot(b.handle(Request::Snapshot { viewer: 1 }));
+    assert!(bot_view.collection.is_empty());
+
+    // The deck stays eight cards as the game goes on; cards move between zones.
+    let mut s = s;
+    for _ in 0..60 {
+        if s.winners.is_some() {
+            break;
+        }
+        let index = pick(&s);
+        s = snapshot(b.handle(Request::Act { viewer: 0, revision: s.revision, action: index }));
+        assert_eq!(s.collection.len(), gamelib_res_arcana::rules::DECK_SIZE, "no card is lost or gained");
+    }
+    assert!(in_zone(&s, TABLEAU.0) + in_zone(&s, DISCARD.0) > 0, "after 60 moves some card was placed or discarded");
+}
+
+#[test]
+fn a_draft_has_no_deck_to_check_until_it_is_built() {
+    let mut b = backend();
+    let s = snapshot(b.handle(Request::NewGame(gamelib_gui::NewGame {
+        players: 2,
+        seed: Some(3),
+        humans: Some(vec![0]),
+        options: vec!["draft".to_owned()],
+    })));
+    assert!(s.collection.is_empty());
+}

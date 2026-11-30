@@ -34,10 +34,10 @@ gui-cards:
 gui-dev:
 	cargo run -p gamelib-res-arcana-gui --features serve --bin res-arcana-dev
 
-# The desktop app (needs `cargo install tauri-cli --version "^2"`, and WebView2 on Windows or
+# The desktop app, from the workspace root (needs WebView2 on Windows or
 # webkit2gtk-4.1 on Linux)
 gui-app: gui-cards
-	cd games/res-arcana-gui/src-tauri && cargo tauri dev
+	cargo run -p gamelib-res-arcana-desktop-gui
 
 lint:
 	cargo clippy --workspace --all-targets -- -D warnings

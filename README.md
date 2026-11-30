@@ -360,11 +360,15 @@ with names, colors and printed card text, a bot for bot seats, a scoreboard) and
 `games/res-arcana-gui/` supplies Res Arcana: `ResArcanaUi`, the page (`web/index.html`, `app.js`, `res-arcana.css`), and
 the `res-arcana-dev` server. Run it in a browser with `just gui-dev` and open `http://127.0.0.1:8787`.
 
-`games/res-arcana-gui/src-tauri/` is the desktop shell (Tauri 2). It is a standalone package (its own `[workspace]`),
-because the webview needs system libraries that the rest of the repo does not: Windows needs the WebView2 runtime
-(already part of Windows 11), Linux needs `libwebkit2gtk-4.1-dev` and friends. Install the CLI with
-`cargo install tauri-cli --version "^2"` and run `just gui-app`. There is no Node step: the page is plain files, and the
-shell's build script copies `gamelib-gui`'s shared modules into `web/gamelib-gui/` (generated, git-ignored).
+`tauri-gui/` is a game-agnostic desktop shell (Tauri 2) for `gamelib-gui`: a window around a game's page, the `api`
+command that carries the JSON protocol, a native menu (Game > New game, Show game logs, Quit; View > zoom, full screen),
+a window that remembers its size and place, and game logs in the user's data directory. A game's desktop crate supplies
+the page and calls `tauri_gui::run`. `games/res-arcana-desktop-gui/` does that for Res Arcana (binary `res-arcana`),
+using the page of `games/res-arcana-gui/web`; its build script assembles `dist/` (the page, the card pictures if cut, and
+`gui/web/`; generated, git-ignored). Run it with `just gui-app` (or `cargo run -p gamelib-res-arcana-desktop-gui`);
+`GAMELIB_LOG_DIR` redirects the logs. The webview needs system libraries that the rest of the repo does not: Windows
+needs the WebView2 runtime (already part of Windows 11), Linux needs `libwebkit2gtk-4.1-dev` and friends.
+`scripts/package_app.sh` / `package_app.bat` build a release executable (see `scripts/package_app.ps1`).
 
 ### Card pictures (rough, local)
 

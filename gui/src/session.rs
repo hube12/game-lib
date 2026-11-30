@@ -10,6 +10,7 @@ use gamelib::{
     id::{EntityId, PlayerId},
     pay,
     state::GameState,
+    zone::Owner,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -48,6 +49,13 @@ pub trait GameUi: Clone + Send + 'static {
         None
     }
 
+    /// The cards a player owns for the whole game, wherever they are now (the
+    /// draw pile, the hand, in play, the discard): what the page shows when a
+    /// player checks their deck. Empty for games without such a thing.
+    fn collection(&self, _state: &GameState, _player: PlayerId) -> Vec<OwnedCard> {
+        Vec::new()
+    }
+
     /// The scoreboard right now.
     fn scores(&self, _state: &GameState) -> Vec<ScoreLine> {
         Vec::new()
@@ -62,6 +70,45 @@ pub trait GameUi: Clone + Send + 'static {
         _option: &Effect,
     ) -> Option<String> {
         None
+    }
+}
+
+/// One card of a player's collection and where it is.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OwnedCard {
+    /// Definition id. (There is no instance id: ids and the order of a pile
+    /// would give away the order of the draw pile.)
+    pub def:  u32,
+    /// The role (kind) of the zone it is in now.
+    pub zone: u16,
+}
+
+impl OwnedCard {
+    /// The cards of a player's zones of the given kinds that satisfy `keep`
+    /// (a helper for [`GameUi::collection`]), sorted by definition so the
+    /// order of a pile is not revealed.
+    pub fn in_zones(
+        state: &GameState,
+        player: PlayerId,
+        kinds: &[gamelib::id::ZoneKind],
+        keep: impl Fn(gamelib::id::DefId) -> bool,
+    ) -> Vec<Self> {
+        let owner = Owner::Player(player);
+        let mut cards: Vec<Self> = state
+            .zones()
+            .filter(|z| z.owner == owner && kinds.contains(&z.kind))
+            .flat_map(|z| {
+                z.entities().iter().filter_map(|id| {
+                    let e = state.entity(*id).ok()?;
+                    keep(e.def).then_some(Self {
+                        def:  e.def.0,
+                        zone: z.kind.0,
+                    })
+                })
+            })
+            .collect();
+        cards.sort_by_key(|c| (c.def, c.zone));
+        cards
     }
 }
 
@@ -235,6 +282,10 @@ pub struct Snapshot {
     /// Whether the viewer can take back what they did this turn.
     #[serde(default)]
     pub can_undo:      bool,
+    /// The viewer's own cards and where each is (see [`GameUi::collection`]);
+    /// empty for a seat nobody plays, so nothing leaks about a bot.
+    #[serde(default)]
+    pub collection:    Vec<OwnedCard>,
 }
 
 /// One planned move, as the page lists it.
@@ -1208,6 +1259,11 @@ impl<G: GameUi> Session<G> {
                 can_undo: plan.done > 0,
                 can_redo: plan.done < plan.steps.len(),
             }),
+            collection: if self.humans.contains(&viewer) {
+                self.ui.collection(state, viewer)
+            } else {
+                Vec::new()
+            },
             notice: self.notice.clone(),
             alert: self.notice_alert,
             auto: self.auto,

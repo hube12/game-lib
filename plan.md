@@ -418,8 +418,8 @@ Res Arcana game crate DONE (see 8.2). Things worth knowing:
 
 GUI (new): `gui/` = `gamelib-gui` (Session, Snapshot/BoardView DTOs, Backend + JSON protocol, Describer, shared no-build web
 modules, optional `serve` feature with tiny_http), `games/res-arcana-gui/` (ResArcanaUi, page, `res-arcana-dev` server) and
-`games/res-arcana-gui/src-tauri/` (standalone Tauri 2 shell, not a workspace member, not buildable in the sandbox: no
-webkit2gtk). To share bots without the GUI depending on `cli`, `Bot`/`RandomBot`/`ScriptedBot` moved into the core
+`tauri-gui/` (generic Tauri 2 desktop shell: menu, window state, app-data logs) and `games/res-arcana-desktop-gui/` (the
+Res Arcana app, binary `res-arcana`); both workspace members; they build and run under Xvfb here (webkit2gtk-4.1 installed). To share bots without the GUI depending on `cli`, `Bot`/`RandomBot`/`ScriptedBot` moved into the core
 (`src/bot.rs`) and `HeuristicBot` into `games/res-arcana/src/bot.rs`. Found while building it: rivals could not see which
 card a player placed, because every card was created face down; Res Arcana now creates cards face up (zone visibility
 protects hidden information). Tested: 4+6 gui tests, 5 backend tests (a person plays 300 actions through the JSON API for

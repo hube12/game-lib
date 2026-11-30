@@ -11,9 +11,9 @@ categories = ["game-development"]
 license = "MIT"
 
 [workspace]
-members = [".", "cli", "gui", "games/toy", "games/res-arcana", "games/res-arcana-gui"]
+members = [".", "cli", "gui", "games/toy", "games/res-arcana", "games/res-arcana-gui", "tauri-gui", "games/res-arcana-desktop-gui"]
 # Fuzz crates are standalone (they need their own toolchain flags and lockfiles).
-exclude = ["afl-fuzz", "fuzz", "games/res-arcana-gui/src-tauri"]
+exclude = ["afl-fuzz", "fuzz"]
 
 [lib]
 name = "gamelib"

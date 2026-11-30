@@ -19,3 +19,8 @@ export async function call(request) {
   if (response.type === 'error') throw new Error(response.message);
   return response;
 }
+
+/** Calls `handler(id)` when the desktop app's menu asks the page for something (a no-op in a browser). */
+export function onMenu(handler) {
+  window.__TAURI__?.event?.listen('menu', (event) => handler(event.payload));
+}

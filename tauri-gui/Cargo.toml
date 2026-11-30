@@ -1,0 +1,18 @@
+[package]
+name = "tauri-gui"
+version = "0.0.0"
+authors = ["Neil <neilhube12@gmail.com>"]
+edition = "2024"
+description = "Game-agnostic desktop shell for gamelib-gui: a Tauri window, native menu, window state and logs in the app data directory"
+publish = false
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+tauri-plugin-window-state = "2"
+gamelib-gui = { path = "../gui" }
+
+[dev-dependencies]
+gamelib = { path = ".." }
+gamelib-toy = { path = "../games/toy" }
+serde_json = "1.0.154"

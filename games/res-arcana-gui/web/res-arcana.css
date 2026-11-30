@@ -1,48 +1,163 @@
-/* Res Arcana layout on top of the shared gamelib styles. */
-#app { max-width: 1500px; margin: 0 auto; padding: 12px 16px 80px; display: flex; flex-direction: column; gap: 12px; }
-header.top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
-header.top h1 { font-size: 20px; }
-.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.controls label { display: inline-flex; gap: 4px; align-items: center; color: var(--muted); }
-.controls input[type='number'] { width: 90px; font: inherit; }
-.status { display: flex; gap: 14px; color: var(--muted); }
-.status b { color: var(--ink); }
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
-@media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
-.board { display: flex; flex-direction: column; gap: 14px; }
-.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-.panel.me { border-color: var(--accent); }
-.panel.theirs.active { border-color: var(--active); }
-.panel-head { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
-.panel-head h2 { font-size: 15px; }
+/* Res Arcana: a desktop layout. The window never scrolls; the board and the side column scroll inside themselves. */
+:root {
+  --table: #e9e3d4; --table-2: #ddd5c1; --gem: #e6b34a; --title-font: Georgia, 'Palatino Linotype', 'Times New Roman', serif;
+  --raise: 0 1px 2px rgba(40, 30, 10, .12), 0 6px 18px rgba(40, 30, 10, .08);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { --table: #1c2326; --table-2: #161c1f; --raise: 0 1px 2px rgba(0, 0, 0, .5), 0 8px 22px rgba(0, 0, 0, .35); }
+}
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: radial-gradient(1200px 700px at 30% 0%, var(--table), var(--table-2)); cursor: default; -webkit-user-select: none; user-select: none; }
+.log, input, .log * { -webkit-user-select: text; user-select: text; }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 55%, transparent) transparent; }
+
+#app { height: 100vh; display: flex; flex-direction: column; gap: 10px; padding: 0 14px 10px; max-width: none; margin: 0; }
+
+/* Toolbar */
+header.top { flex: none; display: flex; align-items: center; gap: 14px; padding: 8px 2px; position: static; background: transparent; z-index: 45; border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 8px; }
+.gem { width: 18px; height: 18px; background: linear-gradient(135deg, #f3cd73, #c98a1f); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+header.top h1 { font: 700 20px var(--title-font); letter-spacing: .02em; }
+.status { display: flex; gap: 6px; flex-wrap: wrap; }
+.pill { display: inline-flex; gap: 5px; align-items: baseline; padding: 2px 10px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.pill b { color: var(--ink); font-size: 13px; }
+.pill.turn { border-color: var(--active); }
+.controls { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; }
+.controls label { display: inline-flex; gap: 5px; align-items: center; color: var(--muted); font-size: 13px; white-space: nowrap; cursor: pointer; }
+.controls select { padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); }
+button { transition: background .12s, border-color .12s, transform .08s; }
+button:active:not(:disabled) { transform: translateY(1px); }
+button.primary, .bar button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+button.primary:hover { filter: brightness(1.08); }
+.controls button { padding: 5px 12px; border-radius: 999px; }
+
+/* The play area */
+.banners { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.banners:empty { display: none; }
+.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; }
+.board { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 2px 4px 2px 0; }
+.side { min-height: 0; display: flex; flex-direction: column; gap: 10px; position: static; overflow-y: auto; }
+.side .panel.log-panel { flex: 1; min-height: 160px; display: flex; flex-direction: column; }
+.side .log { height: auto; flex: 1; min-height: 0; border: 0; background: transparent; padding: 0; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px 10px; box-shadow: var(--raise); }
+.panel.me { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); flex: none; }
+.panel.theirs.active { border-color: var(--active); box-shadow: 0 0 0 2px color-mix(in srgb, var(--active) 35%, transparent), var(--raise); }
+.panel-head { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; position: relative; z-index: 45; background: transparent; }
+.panel-head h2 { font: 600 15px var(--title-font); }
 .counts { color: var(--muted); font-size: 12px; }
-.middle { display: grid; gap: 12px; }
-.side { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 64px; }
-.bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; align-items: center; justify-content: center; padding: 10px; background: var(--panel); border-top: 1px solid var(--line); z-index: 5; flex-wrap: wrap; }
-.bar button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
-.bar .turn { color: var(--muted); }
-/* Planning mode: the list of tried-out moves, and a frame that says "this is not the real game". */
-.banner.planning { background: var(--accent); color: var(--accent-ink); }
-.banner.notice { background: var(--panel); color: var(--ink); border: 1px solid var(--active); }
-button.planning { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
-.panel.plan { border-color: var(--accent); border-style: dashed; }
-.plan-note { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
-.plan-steps { margin: 0 0 8px; padding-left: 22px; max-height: 260px; overflow-y: auto; font-size: 13px; }
-.planned.undone { color: var(--muted); text-decoration: line-through; }
-.plan-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
-.plan-buttons button:disabled { opacity: .4; cursor: default; }
-.plan-buttons .primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.zone h3 { margin: 4px 0 4px; font-size: 11px; }
+.zone + .zone { margin-top: 2px; }
+.cards { gap: 8px; }
 
-/* Controls that must stay usable while a dialog or a zoomed card is open: the top bar (seed, New game, Auto next
-   player, Plan moves), the planner's list with its Undo, and your own header with Next and Undo. They sit above the
-   dimmed backdrop (modal 10, zoom 40) and below menus and popups (60 and up). */
-header.top { position: sticky; top: 0; z-index: 45; background: var(--bg); padding: 6px 0; }
+/* Rows of the board: the rivals side by side, the shared cards in one strip, your cards biggest. */
+.rivals { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; flex: none; }
+.rivals:empty { display: none; }
+.theirs { --cw: clamp(54px, 7vh, 74px); min-width: 0; }
+.theirs .card { padding: 2px 3px; gap: 1px; border-radius: 6px; }
+.theirs .card-head { font-size: 10px; }
+.theirs .card-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.theirs .card-cost, .theirs .zoom-control { display: none; }
+.theirs .cards { gap: 5px; }
+.middle { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: flex-start; flex: none; }
+.middle .card { padding: 3px 4px; border-radius: 7px; }
+.middle .card-head { font-size: 12px; }
+.middle .card-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.middle .blind { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+/* Places of power and monuments are read by everybody all game: big enough to see their cost and what they do. */
+.middle .zone[data-zone='11'], .middle .zone[data-zone='12'] { --cw: clamp(96px, 12vh, 126px); }
+/* Magic items only change hands when somebody passes. */
+.middle .zone[data-zone='13'] { --cw: clamp(58px, 7.5vh, 72px); }
+.middle .zone[data-zone='13'] .card-cost, .middle .zone[data-zone='13'] .zoom-control { display: none; }
+.me { --cw: clamp(84px, 12vh, 120px); }
+.me .card.has-art .card-head { font-size: 12px; }
+.card:not(.has-art):not(.back) { width: max(var(--cw), 128px); }
+.card:hover { transform: translateY(-3px); box-shadow: 0 6px 16px rgba(0, 0, 0, .28); }
+.card.turned:hover { transform: rotate(4deg) scale(.96); }
+.me .card:has(.pay-menu:not([hidden])) { z-index: 70; }
+
+/* Bottom bar: part of the layout now, not floating over the cards. */
+.bar { flex: none; position: static; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: var(--raise); padding: 8px 12px; min-height: 46px; z-index: 5; }
+.bar .turn { color: var(--ink); }
+.bar button { padding: 6px 16px; border-radius: 999px; }
+
+.banner { padding: 6px 12px; }
 .plan { position: relative; z-index: 45; }
-.panel.me > .panel-head { position: relative; z-index: 45; background: var(--panel); }
+.plan-steps { max-height: 30vh; }
+.turn-order { font-size: 13px; }
+.scores th, .scores td { padding: 2px 6px; }
 
-/* The other player interfered with a plan that was being played. */
-.banner.alert { background: #b3261e; color: #fff; border-color: #8c1d18; font-weight: 600; }
+/* New game dialog */
+.setup-box { width: min(420px, 94vw); gap: 14px; padding: 20px 22px; }
+.setup-box h2 { font: 700 22px var(--title-font); }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field > span { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.field input[type='number'], .field select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+.segmented { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.segmented button { flex: 1; border: 0; border-radius: 0; padding: 7px 0; background: var(--bg); }
+.segmented button + button { border-left: 1px solid var(--line); }
+.segmented button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.seed-row { display: flex; gap: 6px; }
+.seed-row input { flex: 1; min-width: 0; }
+.check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.check small { color: var(--muted); display: block; }
+.setup-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.setup-actions button { padding: 7px 18px; border-radius: 999px; }
 
-.discard-pile { margin-top: 6px; }
-.discard-pile > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
-.discard-pile[open] > summary { margin-bottom: 4px; }
+@media (max-width: 1100px) { .layout { grid-template-columns: minmax(0, 1fr) 250px; } }
+@media (max-width: 800px) { .layout { grid-template-columns: 1fr; } .side { display: none; } }
+
+/* Movable dialogs: a grip at the top drags the box; the backdrop is light so what is under stays readable. */
+.modal { background: rgba(0, 0, 0, .28); }
+.zoom { background: rgba(0, 0, 0, .45); }
+.grip { position: sticky; top: -16px; z-index: 2; flex: none; align-self: stretch; height: 14px; margin: -8px 0 -2px; display: grid; place-items: center; border-radius: 6px; font-size: 11px; line-height: 1; letter-spacing: 2px; color: var(--muted); background: color-mix(in srgb, var(--muted) 10%, transparent); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+.grip:hover, .dragging > .grip { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--ink); }
+.dragging > .grip { cursor: grabbing; }
+.zoom-box .grip { top: -12px; }
+.modal-box { box-shadow: 0 12px 40px rgba(0, 0, 0, .4); }
+
+/* The backdrop only dims: the page below still scrolls and answers; the dialog itself takes the pointer. */
+.modal, .zoom { pointer-events: none; }
+.modal-box, .zoom-box { pointer-events: auto; }
+.modal-box, .zoom-box { cursor: default; }
+.modal-box.dragging, .zoom-box.dragging { cursor: grabbing; -webkit-user-select: none; user-select: none; }
+.modal-box h2, .zoom-head { cursor: grab; }
+
+/* A decision sits in the center, where it gets attention, but never blocks the mat: the backdrop only dims lightly and
+   lets the pointer through, the dialog can be dragged anywhere, and every card on the mat can still be hovered or
+   zoomed before choosing. Only the new game dialog and the dice take over. */
+.modal:not(.dice-overlay):not(#setup):not(.blocking) { background: rgba(0, 0, 0, .22); }
+.modal:not(.dice-overlay):not(#setup):not(.blocking) .modal-box { max-height: calc(100vh - 140px); box-shadow: 0 10px 36px rgba(0, 0, 0, .45); }
+#setup, .dice-overlay, .blocking { pointer-events: auto; background: rgba(0, 0, 0, .4); }
+.zoom { background: rgba(0, 0, 0, .3); }
+.modal:not(.dice-overlay):not(#setup):not(.blocking) .options:not(.shelf) { display: flex; flex-wrap: wrap; align-items: flex-start; }
+.modal:not(.dice-overlay):not(#setup):not(.blocking) .options:not(.shelf) > .option, .modal:not(.dice-overlay):not(#setup):not(.blocking) .options:not(.shelf) > .option-group { width: 170px; }
+.modal:not(.dice-overlay):not(#setup):not(.blocking) .modal-box { max-width: min(640px, 70vw); }
+
+/* Shared cards: name on its own line, the cost (and the zoom button) as a compact row below it. */
+.middle .zone[data-zone='11'] .card-head, .middle .zone[data-zone='12'] .card-head { flex-wrap: wrap; row-gap: 1px; }
+.middle .zone[data-zone='11'] .card-name, .middle .zone[data-zone='12'] .card-name { flex: 1 1 calc(100% - 22px); }
+.middle .zone[data-zone='11'] .card-cost, .middle .zone[data-zone='12'] .card-cost { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0 1px; font-size: 11px; }
+
+/* The deck: an icon in your header, and a view of every card with where it is. */
+.deck-button { display: inline-flex; align-items: center; gap: 7px; padding: 2px 10px; border-radius: 999px; font-size: 12px; }
+.deck-icon { position: relative; width: 14px; height: 18px; }
+.deck-icon i { position: absolute; inset: 0; border: 1px solid var(--card-back); border-radius: 3px; background: var(--card-back); }
+.deck-icon i:nth-child(1) { transform: translate(-2px, 2px); opacity: .5; }
+.deck-icon i:nth-child(2) { transform: translate(0, 1px); opacity: .75; }
+.deck-box { width: min(900px, 94vw); }
+.deck-note { margin: 0; color: var(--muted); font-size: 13px; }
+.deck-legend { display: flex; flex-wrap: wrap; gap: 6px; }
+.deck-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 12px; }
+.deck-item { display: flex; flex-direction: column; gap: 4px; }
+.deck-grid .card { --cw: 100%; }
+.deck-item.is-discarded .card { opacity: .5; filter: grayscale(.7); }
+.deck-item.is-placed .card { outline: 2px solid #2f8a49; outline-offset: -1px; }
+.deck-item.is-deck .card { background: color-mix(in srgb, var(--card-back) 12%, var(--card)); }
+.badge { display: inline-flex; align-items: center; gap: 3px; padding: 2px 9px 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #fff; background: #6b6659; white-space: nowrap; }
+.deck-item > .badge { order: -1; align-self: flex-start; }
+.badge.deck { background: var(--card-back); }
+.badge.hand { background: var(--accent); color: var(--accent-ink); }
+.badge.placed { background: #2f8a49; }
+.badge.discarded { background: #b3402f; }
+.badge.aside { background: #6b6659; }
+.deck-modal .modal-box.deck-box { max-width: min(900px, 94vw) !important; }

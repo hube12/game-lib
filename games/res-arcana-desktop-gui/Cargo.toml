@@ -1,0 +1,22 @@
+[package]
+name = "gamelib-res-arcana-desktop-gui"
+version = "0.0.0"
+authors = ["Neil <neilhube12@gmail.com>"]
+edition = "2024"
+description = "Res Arcana as a desktop app: tauri-gui around the page of gamelib-res-arcana-gui"
+publish = false
+
+[[bin]]
+name = "res-arcana"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-gui = { path = "../../tauri-gui" }
+gamelib-res-arcana-gui = { path = "../res-arcana-gui" }
+
+[dev-dependencies]
+serde_json = "1.0.154"

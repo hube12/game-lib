@@ -3357,3 +3357,30 @@ fn pass_raw(e: &mut Game, p: PlayerId) {
         decide(e, p, 0);
     }
 }
+
+#[test]
+fn crypt_offers_a_discarded_artifact_once_per_way_to_pay_and_only_if_it_can_be_afforded() {
+    // The Cornucopia (2 Gold) cannot be discounted off the Gold; the Elven Bow (2 Elan + Life) costs 1 Elan or 1 Life.
+    let play = |pool: &[(gamelib::id::ResourceId, u32)]| {
+        let mut e = Table::actions()
+            .card(P0, "Krypta")
+            .discard(P0, &["Elfenbogen", "Füllhorn"])
+            .pool(P0, pool)
+            .start();
+        let crypt = card(&e, P0, "Krypta");
+        use_power(&mut e, P0, crypt, 1);
+        let bow = find(&e, P0, DISCARD, "Elfenbogen");
+        let horn = find(&e, P0, DISCARD, "Füllhorn");
+        let mentions = |card| {
+            options(&e)
+                .iter()
+                .filter(|o| matches!(o, Effect::Sequence(steps) if steps.iter().any(|s| matches!(s, Effect::WithCard { card: c, .. } if *c == card))))
+                .count()
+        };
+        (mentions(bow), mentions(horn))
+    };
+    // Gold for the horn, and Elan or Life for the bow: the bow twice (once per way to pay), the horn once.
+    assert_eq!(play(&[(D, 1), (G, 2), (E, 2), (L, 1)]), (2, 1));
+    // Without two Gold the horn is not offered at all, and only the bow is (twice).
+    assert_eq!(play(&[(D, 1), (E, 2), (L, 1)]), (2, 0));
+}

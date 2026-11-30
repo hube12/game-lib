@@ -20,6 +20,7 @@ use gamelib_gui::{
     NamedId,
     Names,
     Opening,
+    OwnedCard,
     ResourceInfo,
     ScoreLine,
     describe::Describer,
@@ -27,6 +28,7 @@ use gamelib_gui::{
 };
 use gamelib_res_arcana::{
     CARDS_TEXT,
+    CardKind,
     CardSpec,
     compile::{
         ACTIONS,
@@ -498,6 +500,19 @@ impl GameUi for ResArcanaUi {
             })
         });
         vault_with_gold.then(|| "leave the Gold on the Vault (it pays 2 essences)".to_owned())
+    }
+
+    /// The player's artifacts, wherever they are: the draw pile, the hand, in
+    /// play, the discard pile or set aside. (Mages, monuments and places are
+    /// not part of the deck; while a draft is running the deck is not built
+    /// yet, so the list is empty.)
+    fn collection(&self, state: &GameState, player: PlayerId) -> Vec<OwnedCard> {
+        OwnedCard::in_zones(
+            state,
+            player,
+            &[DECK, HAND, TABLEAU, DISCARD, ASIDE],
+            |def| self.rules.spec(def).is_some_and(|spec| spec.kind == CardKind::Artifact),
+        )
     }
 
     fn scores(&self, state: &GameState) -> Vec<ScoreLine> {

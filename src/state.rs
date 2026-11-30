@@ -250,6 +250,12 @@ impl GameState {
         self.zone_mut(from)?.remove(entity);
         self.zone_mut(to)?.insert(entity, pos);
         self.entity_mut(entity)?.zone = to;
+        if from != to {
+            // A card that changes zone is a fresh start: it comes back ready (not turned), and what was stored on
+            // it goes back to the bank, so a discarded card never returns still used or still holding resources.
+            self.entity_mut(entity)?.exhausted = false;
+            self.return_to_bank(entity)?;
+        }
         self.emit(Event::EntityMoved { entity, from, to });
         Ok(())
     }
@@ -538,6 +544,33 @@ mod tests {
         assert!(s.zone(hand).unwrap().contains(top));
         assert!(!s.zone(deck).unwrap().contains(top));
         assert_eq!(s.zone(deck).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_card_that_changes_zone_comes_back_ready_and_empty() {
+        let (mut s, [deck, hand, discard]) = setup(2, 1);
+        let card = s.zone(deck).unwrap().top().unwrap();
+        s.move_entity(card, hand, Pos::Top).unwrap();
+        s.gain_entity(card, COIN, 2).unwrap();
+        s.entity_mut(card).unwrap().exhausted = true;
+        // Leaving play: it is discarded used, with coins on it ...
+        s.move_entity(card, discard, Pos::Top).unwrap();
+        let e = s.entity(card).unwrap();
+        assert!(!e.exhausted, "a discarded card is no longer used");
+        assert!(e.pool.iter().all(|(_, supply)| supply == Supply::Finite(0)), "its resources went back to the bank");
+        // ... and when it is drawn again it is as good as new.
+        s.move_entity(card, hand, Pos::Top).unwrap();
+        assert!(!s.entity(card).unwrap().exhausted);
+    }
+
+    #[test]
+    fn moving_within_a_zone_keeps_the_card_as_it_is() {
+        let (mut s, [deck, hand, _]) = setup(1, 1);
+        let card = s.zone(deck).unwrap().top().unwrap();
+        s.move_entity(card, hand, Pos::Top).unwrap();
+        s.entity_mut(card).unwrap().exhausted = true;
+        s.move_entity(card, hand, Pos::Bottom).unwrap();
+        assert!(s.entity(card).unwrap().exhausted, "reordering is not a move to another zone");
     }
 
     #[test]
