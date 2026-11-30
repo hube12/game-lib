@@ -15,6 +15,7 @@ flame*.svg
 log
 afl-fuzz/out*
 Cargo.lock
+.github
 game-rules
 
 # Created by https://www.toptal.com/developers/gitignore/api/rust,python,linux
